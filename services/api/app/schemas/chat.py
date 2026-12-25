@@ -1,0 +1,14 @@
+from pydantic import BaseModel, Field
+
+
+class ChatRequest(BaseModel):
+    prompt: str = Field(
+        ..., 
+        min_length=1,
+        max_length=4000,
+        description="The prompt to send to the model."
+    )
+
+class ChatResponse(BaseModel):
+    response: str 
+    model: str

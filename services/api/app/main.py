@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+import httpx
+
+from fastapi import FastAPI, HTTPException
 
 from app.core.config import settings
+from app.schemas.chat import ChatRequest, ChatResponse
+from app.services.ollama import generate_response
 
-app = FastAPI (
+app = FastAPI(
     title=settings.APP_NAME,
     description="An AI-powered developer workflow intelligence platform.",
     version=settings.APP_VERSION,
@@ -28,3 +32,16 @@ async def health_check():
         "environment" : settings.APP_ENV,
     }
 
+@app.post("/api/v1/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest):
+    try:
+        response = await generate_response(request.prompt)
+
+        return ChatResponse(
+            response=response,
+            model=settings.OLLAMA_MODEL,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=503,
+            detail="The local AI service is unavailable.")
