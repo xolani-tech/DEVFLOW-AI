@@ -1,4 +1,7 @@
 
+from unittest.mock import patch
+
+import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -27,3 +30,80 @@ def test_health_endpoint():
         "version": "0.1.0",
         "environment": "development",
     }
+
+
+@patch("app.main.generate_response")
+def test_chat_endpoint_success(mock_generate):
+    mock_generate.return_value = "A Git branch is an independent line of development."
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": "Explain Git branches."},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["response"] == (
+        "A Git branch is an independent line of development."
+    )
+    assert response.json()["model"] == "qwen2.5:1.5b"
+
+
+@patch("app.main.generate_response")
+def test_chat_connection_error(mock_generate):
+    mock_generate.side_effect = httpx.ConnectError("Connection failed")
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": "Test connection"},
+    )
+
+    assert response.status_code == 503
+
+
+@patch("app.main.generate_response")
+def test_chat_timeout_error(mock_generate):
+    mock_generate.side_effect = httpx.TimeoutException("Request timed out")
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": "Test timeout"},
+    )
+
+    assert response.status_code == 504
+
+
+@patch("app.main.generate_response")
+def test_chat_http_error(mock_generate):
+    request = httpx.Request("POST", "http://localhost:11434/api/generate")
+
+    mock_generate.side_effect = httpx.HTTPStatusError(
+        "Server error",
+        request=request,
+        response=httpx.Response(500, request=request),
+    )
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": "Test HTTP error"},
+    )
+    assert response.status_code == 502
+
+
+@patch("app.main.generate_response")
+def test_chat_invalid_response(mock_generate):
+    mock_generate.side_effect = ValueError("Invalid response")
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": "Test invalid response"},
+    )
+    assert response.status_code == 502
+
+
+def test_chat_empty_prompt():
+    response = client.post(
+        "/api/v1/chat",
+        json={"prompt": ""},
+    )
+
+    assert response.status_code == 422

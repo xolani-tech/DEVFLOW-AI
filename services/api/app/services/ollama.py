@@ -1,6 +1,8 @@
+
 import httpx
 
 from app.core.config import settings
+
 
 async def generate_response(prompt: str) -> str:
     """
@@ -18,7 +20,15 @@ async def generate_response(prompt: str) -> str:
     async with httpx.AsyncClient(timeout=120.0) as client:
         response = await client.post(url, json=payload)
         response.raise_for_status()
-        
-        data = response.json()
 
-    return data["response"]
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ValueError("Ollama returned an invalid JSON response.") from exc
+
+    generated_text = data.get("response")
+
+    if not isinstance(generated_text, str) or not generated_text.strip():
+        raise ValueError("Ollama returned an empty or invalid response.")
+
+    return generated_text

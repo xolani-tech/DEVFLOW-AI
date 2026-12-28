@@ -41,7 +41,25 @@ async def chat(request: ChatRequest):
             response=response,
             model=settings.OLLAMA_MODEL,
         )
-    except httpx.HTTPError:
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail="The local AI service is timed out.")
+
+    except httpx.ConnectError:
         raise HTTPException(
             status_code=503,
-            detail="The local AI service is unavailable.")
+            detail="Unable to connect to the local AI service.",
+        )
+
+    except httpx.HTTPStatusError:
+        raise HTTPException(
+            status_code=502,
+            detail="The local AI service returned an unsuccessful response.",
+        )
+
+    except ValueError:
+        raise HTTPException(
+            status_code=502,
+            detail="The local AI service returned an invalid response.",
+        )
