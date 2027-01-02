@@ -107,3 +107,114 @@ def test_chat_empty_prompt():
     )
 
     assert response.status_code == 422
+
+@patch("app.main.get_repository")
+def test_github_repository_success(mock_repository):
+    mock_repository.return_value = {
+        "name": "DEVFLOW-AI",
+        "full_name": "xolani-tech/DEVFLOW-AI",
+        "description": "An AI-powered developer workflow platform.",
+        "html_url": "https://github.com/xolani-tech/DEVFLOW-AI",
+        "private": False,
+        "default_branch": "main",
+        "stargazers_count": 0,
+        "forks_count": 0,
+        "open_issues_count": 0,
+        "owner": {
+            "login": "xolani-tech"
+        },
+    }
+
+    response = client.get(
+        "/api/v1/github/repos/xolani-tech/DEVFLOW-AI"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["full_name"] == "xolani-tech/DEVFLOW-AI"
+    assert response.json()["owner"]["login"] == "xolani-tech"
+
+
+@patch("app.main.get_repository")
+def test_github_repository_not_found(mock_repository):
+    request = httpx.Request(
+        "GET",
+        "https://api.github.com/repos/unknown/unknown",
+    )
+
+    mock_repository.side_effect = httpx.HTTPStatusError(
+        "Not found",
+        request=request,
+        response=httpx.Response(404, request=request),
+    )
+
+    response = client.get(
+        "/api/v1/github/repos/unknown/unknown"
+    )
+
+    assert response.status_code == 404
+
+
+@patch("app.main.get_repository")
+def test_github_authentication_error(mock_repository):
+    request = httpx.Request(
+        "GET",
+        "https://api.github.com/repos/xolani-tech/DEVFLOW-AI",
+    )
+
+    mock_repository.side_effect = httpx.HTTPStatusError(
+        "Unauthorized",
+        request=request,
+        response=httpx.Response(401, request=request),
+    )
+
+    response = client.get(
+        "/api/v1/github/repos/xolani-tech/DEVFLOW-AI"
+    )
+
+    assert response.status_code == 502
+
+
+@patch("app.main.get_repository")
+def test_github_access_denied(mock_repository):
+    request = httpx.Request(
+        "GET",
+        "https://api.github.com/repos/xolani-tech/DEVFLOW-AI",
+    )
+
+    mock_repository.side_effect = httpx.HTTPStatusError(
+        "Forbidden",
+        request=request,
+        response=httpx.Response(403, request=request),
+    )
+
+    response = client.get(
+        "/api/v1/github/repos/xolani-tech/DEVFLOW-AI"
+    )
+
+    assert response.status_code == 403
+
+
+@patch("app.main.get_repository")
+def test_github_connection_error(mock_repository):
+    mock_repository.side_effect = httpx.ConnectError(
+        "Connection failed"
+    )
+
+    response = client.get(
+        "/api/v1/github/repos/xolani-tech/DEVFLOW-AI"
+    )
+
+    assert response.status_code == 503
+
+
+@patch("app.main.get_repository")
+def test_github_timeout_error(mock_repository):
+    mock_repository.side_effect = httpx.TimeoutException(
+        "Request timed out"
+    )
+
+    response = client.get(
+        "/api/v1/github/repos/xolani-tech/DEVFLOW-AI"
+    )
+
+    assert response.status_code == 504
