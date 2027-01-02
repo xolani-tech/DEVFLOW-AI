@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:1.5b"
 
+    GITHUB_API_BASE_URL: str = "https://api.github.com"
+    GITHUB_TOKEN: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -23,3 +26,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
